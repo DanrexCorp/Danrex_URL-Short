@@ -1,388 +1,830 @@
-import tkinter as tk
-from tkinter import ttk, messagebox
+import sys
+import re
+import json
 import urllib.request
 import urllib.parse
 import urllib.error
-import json
-import re
-import threading
+from typing import Optional
+
+from PySide6.QtCore import (
+    Qt, QThread, Signal, QObject, QSettings, QSize,
+)
+from PySide6.QtGui import (
+    QAction, QKeySequence, QFont,
+)
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QTextEdit, QLineEdit, QProgressBar,
+    QMessageBox, QStatusBar, QMenuBar, QMenu, QSizePolicy,
+    QStyleFactory, QGroupBox, QFrame, QToolBar, QApplication as QApp,
+)
+
+ORGANIZATION_NAME = "Danrex"
+APPLICATION_NAME = "Danrex Short"
+APPLICATION_VERSION = "2.0.0"
+
+ACCENT_COLOR = "#0078D4"
+FONT_FAMILY = "Segoe UI"
+MONOSPACE_FONT = "Consolas"
+BASE_FONT_SIZE = 9
+
+DARK_STYLE = f"""
+QWidget {{
+    font-family: "{FONT_FAMILY}";
+    font-size: {BASE_FONT_SIZE}pt;
+    color: #cccccc;
+}}
+QMainWindow, QDialog {{
+    background-color: #1e1e1e;
+}}
+QMenuBar {{
+    background-color: #2d2d2d;
+    color: #cccccc;
+    border-bottom: 1px solid #3e3e3e;
+    padding: 0;
+    spacing: 0;
+}}
+QMenuBar::item {{
+    padding: 5px 10px;
+    background: transparent;
+}}
+QMenuBar::item:selected {{
+    background-color: #3e3e3e;
+}}
+QMenuBar::item:pressed {{
+    background-color: #094771;
+}}
+QMenu {{
+    background-color: #2d2d2d;
+    color: #cccccc;
+    border: 1px solid #3e3e3e;
+    padding: 2px;
+}}
+QMenu::item {{
+    padding: 5px 28px 5px 18px;
+}}
+QMenu::item:selected {{
+    background-color: #094771;
+    color: #ffffff;
+}}
+QMenu::separator {{
+    height: 1px;
+    background: #3e3e3e;
+    margin: 3px 8px;
+}}
+QToolBar {{
+    background-color: #252526;
+    border-bottom: 1px solid #3e3e3e;
+    spacing: 2px;
+    padding: 2px 4px;
+}}
+QToolBar::separator {{
+    width: 1px;
+    background: #3e3e3e;
+    margin: 3px 3px;
+}}
+QToolButton {{
+    background-color: transparent;
+    color: #cccccc;
+    border: none;
+    padding: 4px 10px;
+    margin: 1px;
+}}
+QToolButton:hover {{
+    background-color: #3e3e3e;
+}}
+QToolButton:pressed {{
+    background-color: #094771;
+}}
+QGroupBox {{
+    color: #cccccc;
+    font-weight: bold;
+    border: 1px solid #3e3e3e;
+    background-color: #252526;
+    margin-top: 14px;
+    padding-top: 14px;
+}}
+QGroupBox::title {{
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 10px;
+    top: 0px;
+    padding: 0 4px;
+    color: #8fc9ff;
+    background-color: #252526;
+}}
+QTextEdit, QLineEdit {{
+    background-color: #1e1e1e;
+    color: #cccccc;
+    border: 1px solid #3e3e3e;
+    padding: 8px;
+    font-family: "{MONOSPACE_FONT}";
+    font-size: {BASE_FONT_SIZE}pt;
+    selection-background-color: #094771;
+}}
+QTextEdit:focus, QLineEdit:focus {{
+    border-color: {ACCENT_COLOR};
+}}
+QPushButton {{
+    background-color: #3a3a3a;
+    color: #cccccc;
+    border: 1px solid #555555;
+    padding: 6px 16px;
+    min-height: 24px;
+}}
+QPushButton:hover {{
+    background-color: #4a4a4a;
+    border-color: #666666;
+}}
+QPushButton:pressed {{
+    background-color: #2a2a2a;
+}}
+QPushButton:disabled {{
+    background-color: #2d2d2d;
+    color: #555555;
+    border-color: #3a3a3a;
+}}
+QPushButton#AccentButton {{
+    background-color: {ACCENT_COLOR};
+    color: #ffffff;
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+    min-height: 28px;
+}}
+QPushButton#AccentButton:hover {{
+    background-color: #1a8ad4;
+}}
+QPushButton#AccentButton:pressed {{
+    background-color: #006cbe;
+}}
+QPushButton#AccentButton:disabled {{
+    background-color: #2a4a6a;
+    color: #666666;
+}}
+QProgressBar {{
+    border: none;
+    background-color: #3a3a3a;
+    height: 4px;
+    min-height: 4px;
+    max-height: 4px;
+    text-align: center;
+}}
+QProgressBar::chunk {{
+    background-color: {ACCENT_COLOR};
+}}
+QStatusBar {{
+    background-color: #2d2d2d;
+    color: #cccccc;
+    border-top: 1px solid #3e3e3e;
+    padding: 0 8px;
+    min-height: 20px;
+    max-height: 20px;
+}}
+QStatusBar::item {{
+    border: none;
+}}
+QStatusBar QLabel {{
+    color: #cccccc;
+    font-size: 8pt;
+    padding: 0;
+    background: transparent;
+}}
+QLabel {{
+    color: #cccccc;
+    background: transparent;
+}}
+QLabel#TitleLabel {{
+    font-size: 16pt;
+    font-weight: 300;
+    color: #e0e0e0;
+}}
+QLabel#SubtitleLabel {{
+    font-size: 8pt;
+    color: #888888;
+}}
+QLabel#ResultLabel {{
+    font-family: "{MONOSPACE_FONT}";
+    font-size: 10pt;
+    color: {ACCENT_COLOR};
+    padding: 8px;
+    background-color: #1e1e1e;
+    border: 1px solid #3e3e3e;
+}}
+QLabel#CharCountLabel {{
+    font-size: 8pt;
+    color: #888888;
+}}
+QFrame#TopLine {{
+    background-color: {ACCENT_COLOR};
+    max-height: 3px;
+}}
+"""
+
+LIGHT_STYLE = f"""
+QWidget {{
+    font-family: "{FONT_FAMILY}";
+    font-size: {BASE_FONT_SIZE}pt;
+    color: #1e1e1e;
+}}
+QMainWindow, QDialog {{
+    background-color: #f0f0f0;
+}}
+QMenuBar {{
+    background-color: #ffffff;
+    color: #1e1e1e;
+    border-bottom: 1px solid #d0d0d0;
+    padding: 0;
+    spacing: 0;
+}}
+QMenuBar::item {{
+    padding: 5px 10px;
+    background: transparent;
+}}
+QMenuBar::item:selected {{
+    background-color: #e5e5e5;
+}}
+QMenuBar::item:pressed {{
+    background-color: #cce4f7;
+}}
+QMenu {{
+    background-color: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #c0c0c0;
+    padding: 2px;
+}}
+QMenu::item {{
+    padding: 5px 28px 5px 18px;
+}}
+QMenu::item:selected {{
+    background-color: #cce4f7;
+    color: #1e1e1e;
+}}
+QMenu::separator {{
+    height: 1px;
+    background: #e0e0e0;
+    margin: 3px 8px;
+}}
+QToolBar {{
+    background-color: #fafafa;
+    border-bottom: 1px solid #d0d0d0;
+    spacing: 2px;
+    padding: 2px 4px;
+}}
+QToolBar::separator {{
+    width: 1px;
+    background: #d0d0d0;
+    margin: 3px 3px;
+}}
+QToolButton {{
+    background-color: transparent;
+    color: #1e1e1e;
+    border: none;
+    padding: 4px 10px;
+    margin: 1px;
+}}
+QToolButton:hover {{
+    background-color: #e5e5e5;
+}}
+QToolButton:pressed {{
+    background-color: #cce4f7;
+}}
+QGroupBox {{
+    color: #1e1e1e;
+    font-weight: bold;
+    border: 1px solid #c8c8c8;
+    background-color: #ffffff;
+    margin-top: 14px;
+    padding-top: 14px;
+}}
+QGroupBox::title {{
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 10px;
+    top: 0px;
+    padding: 0 4px;
+    color: {ACCENT_COLOR};
+    background-color: #ffffff;
+}}
+QTextEdit, QLineEdit {{
+    background-color: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #adadad;
+    padding: 8px;
+    font-family: "{MONOSPACE_FONT}";
+    font-size: {BASE_FONT_SIZE}pt;
+    selection-background-color: #cce4f7;
+}}
+QTextEdit:focus, QLineEdit:focus {{
+    border-color: {ACCENT_COLOR};
+}}
+QPushButton {{
+    background-color: #ffffff;
+    color: #1e1e1e;
+    border: 1px solid #adadad;
+    padding: 6px 16px;
+    min-height: 24px;
+}}
+QPushButton:hover {{
+    background-color: #e9e9e9;
+    border-color: #999999;
+}}
+QPushButton:pressed {{
+    background-color: #d9d9d9;
+}}
+QPushButton:disabled {{
+    background-color: #f5f5f5;
+    color: #aaaaaa;
+    border-color: #d0d0d0;
+}}
+QPushButton#AccentButton {{
+    background-color: {ACCENT_COLOR};
+    color: #ffffff;
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+    min-height: 28px;
+}}
+QPushButton#AccentButton:hover {{
+    background-color: #1a8ad4;
+}}
+QPushButton#AccentButton:pressed {{
+    background-color: #006cbe;
+}}
+QPushButton#AccentButton:disabled {{
+    background-color: #a8cce8;
+    color: #ffffff;
+}}
+QProgressBar {{
+    border: none;
+    background-color: #e0e0e0;
+    height: 4px;
+    min-height: 4px;
+    max-height: 4px;
+    text-align: center;
+}}
+QProgressBar::chunk {{
+    background-color: {ACCENT_COLOR};
+}}
+QStatusBar {{
+    background-color: #ffffff;
+    color: #1e1e1e;
+    border-top: 1px solid #d0d0d0;
+    padding: 0 8px;
+    min-height: 20px;
+    max-height: 20px;
+}}
+QStatusBar::item {{
+    border: none;
+}}
+QStatusBar QLabel {{
+    color: #1e1e1e;
+    font-size: 8pt;
+    padding: 0;
+    background: transparent;
+}}
+QLabel {{
+    color: #1e1e1e;
+    background: transparent;
+}}
+QLabel#TitleLabel {{
+    font-size: 16pt;
+    font-weight: 300;
+    color: #1e1e1e;
+}}
+QLabel#SubtitleLabel {{
+    font-size: 8pt;
+    color: #888888;
+}}
+QLabel#ResultLabel {{
+    font-family: "{MONOSPACE_FONT}";
+    font-size: 10pt;
+    color: {ACCENT_COLOR};
+    padding: 8px;
+    background-color: #ffffff;
+    border: 1px solid #adadad;
+}}
+QLabel#CharCountLabel {{
+    font-size: 8pt;
+    color: #888888;
+}}
+QFrame#TopLine {{
+    background-color: {ACCENT_COLOR};
+    max-height: 3px;
+}}
+"""
 
 
-class DanrexShort:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("Danrex Short - Профессиональный сокращатель ссылок")
-        self.root.geometry("680x620")
-        self.root.minsize(600, 450)
-        self.root.configure(bg='#0a0a0a')
+class UrlShortenerLogic(QObject):
+    shortening_finished = Signal(str, str)
+    error_occurred = Signal(str)
 
-        # Центрируем окно
-        self.center_window()
+    def __init__(self) -> None:
+        super().__init__()
+        self._active = False
 
-        # Переменные
-        self.short_url = ""
-        self.is_shortening = False
+    @property
+    def is_shortening(self) -> bool:
+        return self._active
 
-        # Расширенная цветовая схема
-        self.colors = {
-            'bg': '#0a0a0a',
-            'bg_secondary': '#141414',
-            'bg_tertiary': '#1a1a1a',
-            'fg': '#e0e0e0',
-            'fg_secondary': '#a0a0a0',
-            'accent': '#00ff88',
-            'accent_dark': '#00cc6a',
-            'error': '#ff4444',
-            'warning': '#ffaa00',
-            'success': '#00ff88',
-            'border': '#2a2a2a',
-            'input_bg': '#1e1e1e'
-        }
-
-        # Создаем интерфейс
-        self.create_widgets()
-        self.setup_hover_effects()
-
-    def center_window(self):
-        """Центрирует окно на экране"""
-        self.root.update_idletasks()
-        width = self.root.winfo_width()
-        height = self.root.winfo_height()
-        x = (self.root.winfo_screenwidth() // 2) - (width // 2)
-        y = (self.root.winfo_screenheight() // 2) - (height // 2)
-        self.root.geometry(f'{width}x{height}+{x}+{y}')
-
-    def setup_hover_effects(self):
-        """Настройка эффектов наведения"""
-
-        def on_enter(event, button, color):
-            button['background'] = color
-
-        def on_leave(event, button, color):
-            button['background'] = color
-
-        self.shorten_btn.bind("<Enter>", lambda e: on_enter(e, self.shorten_btn, self.colors['accent_dark']))
-        self.shorten_btn.bind("<Leave>", lambda e: on_leave(e, self.shorten_btn, self.colors['accent']))
-        self.copy_btn.bind("<Enter>", lambda e: on_enter(e, self.copy_btn, self.colors['bg_tertiary']))
-        self.copy_btn.bind("<Leave>", lambda e: on_leave(e, self.copy_btn, self.colors['bg_secondary']))
-        self.clear_btn.bind("<Enter>", lambda e: on_enter(e, self.clear_btn, self.colors['bg_tertiary']))
-        self.clear_btn.bind("<Leave>", lambda e: on_leave(e, self.clear_btn, self.colors['bg_secondary']))
-
-    def create_widgets(self):
-        # Главный контейнер
-        main_frame = tk.Frame(self.root, bg=self.colors['bg'])
-        main_frame.pack(fill=tk.BOTH, expand=True, padx=40, pady=40)
-
-        # Декоративная линия
-        top_line = tk.Frame(main_frame, bg=self.colors['accent'], height=3)
-        top_line.pack(fill=tk.X, pady=(0, 30))
-
-        # Заголовок
-        title_frame = tk.Frame(main_frame, bg=self.colors['bg'])
-        title_frame.pack(fill=tk.X, pady=(0, 30))
-
-        icon_label = tk.Label(title_frame, text="🔗", font=('Segoe UI', 48), bg=self.colors['bg'],
-                              fg=self.colors['accent'])
-        icon_label.pack(side=tk.LEFT, padx=(0, 15))
-
-        title_text_frame = tk.Frame(title_frame, bg=self.colors['bg'])
-        title_text_frame.pack(side=tk.LEFT)
-
-        title_label = tk.Label(title_text_frame, text="Danrex Short", font=('Segoe UI', 28, 'bold'),
-                               bg=self.colors['bg'], fg=self.colors['accent'])
-        title_label.pack(anchor=tk.W)
-
-        subtitle_label = tk.Label(title_text_frame,
-                                  text="Профессиональный сокращатель ссылок с мгновенным копированием",
-                                  font=('Segoe UI', 10), bg=self.colors['bg'], fg=self.colors['fg_secondary'])
-        subtitle_label.pack(anchor=tk.W)
-
-        # Карточка ввода
-        input_card = tk.Frame(main_frame, bg=self.colors['bg_secondary'], relief=tk.FLAT, bd=1,
-                              highlightbackground=self.colors['border'], highlightthickness=1)
-        input_card.pack(fill=tk.X, pady=(0, 20))
-
-        input_inner = tk.Frame(input_card, bg=self.colors['bg_secondary'])
-        input_inner.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-
-        input_label_frame = tk.Frame(input_inner, bg=self.colors['bg_secondary'])
-        input_label_frame.pack(fill=tk.X, pady=(0, 10))
-
-        input_label = tk.Label(input_label_frame, text="📎 Введите длинную ссылку", font=('Segoe UI', 11, 'bold'),
-                               bg=self.colors['bg_secondary'], fg=self.colors['fg'])
-        input_label.pack(side=tk.LEFT)
-
-        self.char_count_label = tk.Label(input_label_frame, text="0 символов", font=('Segoe UI', 9, 'bold'),
-                                         bg=self.colors['bg_secondary'], fg=self.colors['accent'])
-        self.char_count_label.pack(side=tk.RIGHT)
-
-        self.url_entry = tk.Text(input_inner, height=4, font=('Consolas', 11), bg=self.colors['input_bg'],
-                                 fg=self.colors['fg'], relief=tk.FLAT, wrap=tk.WORD, padx=15, pady=12,
-                                 insertbackground=self.colors['accent'], selectbackground=self.colors['accent'],
-                                 highlightthickness=1, highlightcolor=self.colors['accent'],
-                                 highlightbackground=self.colors['border'])
-        self.url_entry.pack(fill=tk.X)
-        self.url_entry.bind('<KeyRelease>', self.update_char_count)
-
-        # Кнопки
-        buttons_frame = tk.Frame(main_frame, bg=self.colors['bg'])
-        buttons_frame.pack(fill=tk.X, pady=(0, 25))
-
-        self.shorten_btn = tk.Button(buttons_frame, text="✨ Сократить ссылку", command=self.shorten_url_threaded,
-                                     cursor="hand2", bg=self.colors['accent'], fg='#0a0a0a',
-                                     activebackground=self.colors['accent_dark'], activeforeground='#0a0a0a',
-                                     font=('Segoe UI', 11, 'bold'), relief=tk.FLAT, bd=0, padx=25, pady=12)
-        self.shorten_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 10))
-
-        self.clear_btn = tk.Button(buttons_frame, text="🗑 Очистить", command=self.clear_all, cursor="hand2",
-                                   bg=self.colors['bg_secondary'], fg=self.colors['fg'],
-                                   activebackground=self.colors['bg_tertiary'], activeforeground=self.colors['accent'],
-                                   font=('Segoe UI', 11), relief=tk.FLAT, bd=1, padx=25, pady=12,
-                                   highlightbackground=self.colors['border'], highlightthickness=1)
-        self.clear_btn.pack(side=tk.RIGHT, expand=True, fill=tk.X, padx=(10, 0))
-
-        # Карточка результата
-        result_card = tk.Frame(main_frame, bg=self.colors['bg_secondary'], relief=tk.FLAT, bd=1,
-                               highlightbackground=self.colors['border'], highlightthickness=1)
-        result_card.pack(fill=tk.X, pady=(0, 20))
-
-        result_inner = tk.Frame(result_card, bg=self.colors['bg_secondary'])
-        result_inner.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-
-        result_header = tk.Frame(result_inner, bg=self.colors['bg_secondary'])
-        result_header.pack(fill=tk.X, pady=(0, 10))
-
-        result_label = tk.Label(result_header, text="✨ Результат", font=('Segoe UI', 11, 'bold'),
-                                bg=self.colors['bg_secondary'], fg=self.colors['accent'])
-        result_label.pack(side=tk.LEFT)
-
-        self.status_icon = tk.Label(result_header, text="⏳", font=('Segoe UI', 14), bg=self.colors['bg_secondary'],
-                                    fg=self.colors['fg_secondary'])
-        self.status_icon.pack(side=tk.RIGHT)
-
-        url_container = tk.Frame(result_inner, bg=self.colors['input_bg'], relief=tk.FLAT, bd=1,
-                                 highlightbackground=self.colors['border'], highlightthickness=1)
-        url_container.pack(fill=tk.X)
-
-        self.short_url_entry = tk.Entry(url_container, font=('Consolas', 11), bg=self.colors['input_bg'],
-                                        fg=self.colors['accent'], relief=tk.FLAT, state='readonly',
-                                        readonlybackground=self.colors['input_bg'])
-        self.short_url_entry.pack(fill=tk.X, padx=15, pady=12)
-
-        self.copy_btn = tk.Button(result_inner, text="📋 Копировать в буфер обмена", command=self.copy_to_clipboard,
-                                  state=tk.DISABLED, cursor="hand2", bg=self.colors['bg_secondary'],
-                                  fg=self.colors['accent'], activebackground=self.colors['bg_tertiary'],
-                                  activeforeground=self.colors['accent'], font=('Segoe UI', 10, 'bold'), relief=tk.FLAT,
-                                  bd=1, padx=20, pady=10, highlightbackground=self.colors['border'],
-                                  highlightthickness=1)
-        self.copy_btn.pack(fill=tk.X, pady=(15, 0))
-
-        # Прогресс
-        self.progress_container = tk.Frame(main_frame, bg=self.colors['bg'])
-        self.progress_bar = ttk.Progressbar(self.progress_container, mode='indeterminate', length=400,
-                                            style='Accent.Horizontal.TProgressbar')
-
-        style = ttk.Style()
-        style.theme_use('clam')
-        style.configure("Accent.Horizontal.TProgressbar", background=self.colors['accent'],
-                        troughcolor=self.colors['bg_secondary'], bordercolor=self.colors['border'],
-                        lightcolor=self.colors['accent'], darkcolor=self.colors['accent'])
-
-        # Статус-бар
-        status_bar = tk.Frame(main_frame, bg=self.colors['bg_secondary'], height=40)
-        status_bar.pack(fill=tk.X, pady=(20, 0))
-
-        self.status_emoji = tk.Label(status_bar, text="✅", font=('Segoe UI', 12), bg=self.colors['bg_secondary'],
-                                     fg=self.colors['accent'])
-        self.status_emoji.pack(side=tk.LEFT, padx=(15, 10))
-
-        self.status_label = tk.Label(status_bar, text="Готов к работе", font=('Segoe UI', 10),
-                                     bg=self.colors['bg_secondary'], fg=self.colors['fg'])
-        self.status_label.pack(side=tk.LEFT)
-
-        # Информация
-        info_frame = tk.Frame(main_frame, bg=self.colors['bg'])
-        info_frame.pack(fill=tk.X, pady=(15, 0))
-
-        tech_info = tk.Frame(info_frame, bg=self.colors['bg'])
-        tech_info.pack(side=tk.LEFT)
-
-        api_label = tk.Label(tech_info, text="API: vk.cc • clck.ru", font=('Segoe UI', 8), bg=self.colors['bg'],
-                             fg=self.colors['fg_secondary'])
-        api_label.pack()
-
-        version_label = tk.Label(tech_info, text="Версия 1.0.0", font=('Segoe UI', 8), bg=self.colors['bg'],
-                                 fg=self.colors['fg_secondary'])
-        version_label.pack()
-
-        about_btn = tk.Label(info_frame, text="ℹ️ О программе", font=('Segoe UI', 8, 'underline'), bg=self.colors['bg'],
-                             fg=self.colors['accent'], cursor="hand2")
-        about_btn.pack(side=tk.RIGHT)
-        about_btn.bind("<Button-1>", lambda e: self.show_about())
-
-    def show_about(self):
-        about_text = """Danrex Short v1.0.0
-
-Профессиональная утилита для сокращения ссылок
-
-
-Разработано с любовью для быстрой работы 🚀
-
-© 2026 Danrex Studio"""
-        messagebox.showinfo("О программе", about_text)
-
-    def update_char_count(self, event=None):
-        text = self.url_entry.get("1.0", tk.END).strip()
-        count = len(text)
-        if count == 0:
-            self.char_count_label.config(text="0 символов", fg=self.colors['fg_secondary'])
-        elif count < 50:
-            self.char_count_label.config(text=f"{count} символов", fg=self.colors['accent'])
-        elif count < 200:
-            self.char_count_label.config(text=f"{count} символов", fg=self.colors['warning'])
-        else:
-            self.char_count_label.config(text=f"{count} символов", fg=self.colors['error'])
-
-    def is_valid_url(self, url):
+    @staticmethod
+    def is_valid_url(url: str) -> bool:
         if not url:
             return False
-        url_pattern = re.compile(
+        pattern = re.compile(
             r'^https?://(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}\.?|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?::\d+)?(?:/?|[/?]\S+)$',
-            re.IGNORECASE)
-        return bool(url_pattern.match(url))
+            re.IGNORECASE,
+        )
+        return bool(pattern.match(url))
 
-    def shorten_url_vkcc(self, long_url):
-        try:
-            api_url = "https://vk.cc/api/v1/shorten"
-            data = urllib.parse.urlencode({'url': long_url, 'private': 0}).encode('utf-8')
-            req = urllib.request.Request(api_url, data=data, method='POST')
-            req.add_header('Content-Type', 'application/x-www-form-urlencoded')
-            req.add_header('User-Agent', 'Mozilla/5.0')
-            with urllib.request.urlopen(req, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                if result.get('short_url'):
-                    return result['short_url']
-                raise Exception("API vk.cc вернул ошибку")
-        except Exception as e:
-            raise Exception(f"vk.cc: {str(e)}")
+    def shorten_vkcc(self, long_url: str) -> str:
+        api_url = "https://vk.cc/api/v1/shorten"
+        data = urllib.parse.urlencode({'url': long_url, 'private': 0}).encode('utf-8')
+        req = urllib.request.Request(api_url, data=data, method='POST')
+        req.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        req.add_header('User-Agent', 'Mozilla/5.0')
+        with urllib.request.urlopen(req, timeout=10) as response:
+            result = json.loads(response.read().decode('utf-8'))
+            if result.get('short_url'):
+                return result['short_url']
+            raise Exception("API vk.cc returned error")
 
-    def shorten_url_clckru(self, long_url):
-        try:
-            api_url = "https://clck.ru/--"
-            data = urllib.parse.urlencode({'url': long_url}).encode('utf-8')
-            req = urllib.request.Request(api_url, data=data, method='POST')
-            req.add_header('Content-Type', 'application/x-www-form-urlencoded')
-            req.add_header('User-Agent', 'Mozilla/5.0')
-            with urllib.request.urlopen(req, timeout=10) as response:
-                short_url = response.read().decode('utf-8').strip()
-                if short_url.startswith('http'):
-                    return short_url
-                raise Exception("Неверный ответ от сервера")
-        except Exception as e:
-            raise Exception(f"clck.ru: {str(e)}")
+    def shorten_clckru(self, long_url: str) -> str:
+        api_url = "https://clck.ru/--"
+        data = urllib.parse.urlencode({'url': long_url}).encode('utf-8')
+        req = urllib.request.Request(api_url, data=data, method='POST')
+        req.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        req.add_header('User-Agent', 'Mozilla/5.0')
+        with urllib.request.urlopen(req, timeout=10) as response:
+            short_url = response.read().decode('utf-8').strip()
+            if short_url.startswith('http'):
+                return short_url
+            raise Exception("Invalid response from server")
 
-    def shorten_url_threaded(self):
-        if self.is_shortening:
-            return
-        thread = threading.Thread(target=self.shorten_url)
-        thread.daemon = True
-        thread.start()
-
-    def shorten_url(self):
-        long_url = self.url_entry.get("1.0", tk.END).strip()
-
-        if not long_url:
-            self.update_status("Введите ссылку для сокращения", error=True)
-            messagebox.showwarning("Предупреждение", "Пожалуйста, введите ссылку для сокращения!")
-            return
-
-        if not self.is_valid_url(long_url):
-            self.update_status("Некорректная ссылка", error=True)
-            messagebox.showerror("Ошибка", "Введите корректную ссылку\nПример: https://example.com")
-            return
-
-        self.is_shortening = True
-        self.shorten_btn.config(state=tk.DISABLED)
-        self.clear_btn.config(state=tk.DISABLED)
-        self.copy_btn.config(state=tk.DISABLED)
-        self.progress_container.pack(fill=tk.X, pady=(0, 20))
-        self.progress_bar.start(10)
-        self.update_status("Сокращаем ссылку...", loading=True)
-        self.status_icon.config(text="⚡", fg=self.colors['warning'])
-        self.root.update()
-
+    def shorten_url(self, long_url: str) -> None:
+        self._active = True
         try:
             try:
-                self.short_url = self.shorten_url_vkcc(long_url)
+                short_url = self.shorten_vkcc(long_url)
                 api_used = "vk.cc"
-            except:
-                self.short_url = self.shorten_url_clckru(long_url)
+            except Exception:
+                short_url = self.shorten_clckru(long_url)
                 api_used = "clck.ru"
-
-            self.short_url_entry.config(state='normal')
-            self.short_url_entry.delete(0, tk.END)
-            self.short_url_entry.insert(0, self.short_url)
-            self.short_url_entry.config(state='readonly')
-            self.copy_btn.config(state=tk.NORMAL)
-            self.update_status(f"Ссылка успешно сокращена (API: {api_used})", success=True)
-            self.status_icon.config(text="✅", fg=self.colors['success'])
-            self.copy_to_clipboard(silent=True)
-
+            self.shortening_finished.emit(short_url, api_used)
         except Exception as e:
-            self.update_status(f"Ошибка: {str(e)}", error=True)
-            self.status_icon.config(text="❌", fg=self.colors['error'])
-            messagebox.showerror("Ошибка", f"Не удалось сократить ссылку:\n{str(e)}")
-
+            self.error_occurred.emit(str(e))
         finally:
-            self.is_shortening = False
-            self.shorten_btn.config(state=tk.NORMAL)
-            self.clear_btn.config(state=tk.NORMAL)
-            self.progress_bar.stop()
-            self.progress_container.pack_forget()
+            self._active = False
 
-    def copy_to_clipboard(self, silent=False):
-        if not self.short_url:
-            if not silent:
-                self.update_status("Нет ссылки для копирования", error=True)
-            return
-        self.root.clipboard_clear()
-        self.root.clipboard_append(self.short_url)
-        self.root.update()
-        if not silent:
-            self.update_status("Ссылка скопирована!", success=True)
-            messagebox.showinfo("Успех", "Ссылка скопирована в буфер обмена!")
 
-    def clear_all(self):
-        self.url_entry.delete("1.0", tk.END)
-        self.short_url_entry.config(state='normal')
-        self.short_url_entry.delete(0, tk.END)
-        self.short_url_entry.config(state='readonly')
-        self.copy_btn.config(state=tk.DISABLED)
-        self.short_url = ""
-        self.update_char_count()
-        self.update_status("Готов к работе")
-        self.status_icon.config(text="⏳", fg=self.colors['fg_secondary'])
+class ShortenWorker(QThread):
+    shortening_finished = Signal(str, str)
+    error_occurred = Signal(str)
 
-    def update_status(self, message, error=False, success=False, loading=False):
-        self.status_label.config(text=message)
-        if error:
-            self.status_label.config(fg=self.colors['error'])
-            self.status_emoji.config(text="❌", fg=self.colors['error'])
-        elif success:
-            self.status_label.config(fg=self.colors['success'])
-            self.status_emoji.config(text="✅", fg=self.colors['success'])
-        elif loading:
-            self.status_label.config(fg=self.colors['warning'])
-            self.status_emoji.config(text="🔄", fg=self.colors['warning'])
+    def __init__(self, logic: UrlShortenerLogic, long_url: str) -> None:
+        super().__init__()
+        self.logic = logic
+        self.long_url = long_url
+        self.logic.shortening_finished.connect(self.shortening_finished)
+        self.logic.error_occurred.connect(self.error_occurred)
+
+    def run(self) -> None:
+        self.logic.shorten_url(self.long_url)
+
+
+class ThemeController:
+    LIGHT = "light"
+    DARK = "dark"
+    SYSTEM = "system"
+
+    @staticmethod
+    def _is_system_dark() -> bool:
+        if sys.platform != "win32":
+            return False
+        try:
+            import winreg
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            )
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            winreg.CloseKey(key)
+            return value == 0
+        except Exception:
+            return False
+
+    @staticmethod
+    def apply_theme(app: QApplication, theme_name: str) -> None:
+        if theme_name == ThemeController.DARK:
+            app.setStyleSheet(DARK_STYLE)
+        elif theme_name == ThemeController.LIGHT:
+            app.setStyleSheet(LIGHT_STYLE)
         else:
-            self.status_label.config(fg=self.colors['fg'])
-            self.status_emoji.config(text="✅", fg=self.colors['accent'])
+            sheet = DARK_STYLE if ThemeController._is_system_dark() else LIGHT_STYLE
+            app.setStyleSheet(sheet)
 
 
-def main():
-    root = tk.Tk()
-    app = DanrexShort(root)
-    root.mainloop()
+class DanrexShortWindow(QMainWindow):
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.qsettings = QSettings(ORGANIZATION_NAME, APPLICATION_NAME)
+        self.logic = UrlShortenerLogic()
+        self.worker: Optional[ShortenWorker] = None
+        self.short_url: str = ""
+        self.theme: str = self.qsettings.value("theme", ThemeController.SYSTEM)
+
+        self.setWindowTitle(APPLICATION_NAME)
+        self.setMinimumSize(600, 500)
+
+        self._build_actions()
+        self._build_menubar()
+        self._build_central()
+        self._build_statusbar()
+
+        self._restore_geometry()
+        self._apply_theme()
+        self._sync_theme_actions()
+
+    def _build_actions(self) -> None:
+        self.act_shorten = QAction("&Сократить", self)
+        self.act_shorten.setShortcut(QKeySequence("Ctrl+Return"))
+        self.act_shorten.setStatusTip("Сократить ссылку (Ctrl+Enter)")
+        self.act_shorten.triggered.connect(self._do_shorten)
+
+        self.act_copy = QAction("&Копировать", self)
+        self.act_copy.setShortcut(QKeySequence("Ctrl+C"))
+        self.act_copy.setStatusTip("Копировать сокращённую ссылку (Ctrl+C)")
+        self.act_copy.triggered.connect(self._do_copy)
+        self.act_copy.setEnabled(False)
+
+        self.act_clear = QAction("&Очистить", self)
+        self.act_clear.setShortcut(QKeySequence("Ctrl+L"))
+        self.act_clear.setStatusTip("Очистить все поля (Ctrl+L)")
+        self.act_clear.triggered.connect(self._do_clear)
+
+        self.act_exit = QAction("&Выход", self)
+        self.act_exit.setShortcut(QKeySequence("Alt+F4"))
+        self.act_exit.triggered.connect(self.close)
+
+        self.act_light = QAction("&Светлая", self, checkable=True)
+        self.act_dark = QAction("&Тёмная", self, checkable=True)
+        self.act_system = QAction("&Системная", self, checkable=True)
+        self.act_light.triggered.connect(lambda: self._change_theme(ThemeController.LIGHT))
+        self.act_dark.triggered.connect(lambda: self._change_theme(ThemeController.DARK))
+        self.act_system.triggered.connect(lambda: self._change_theme(ThemeController.SYSTEM))
+
+        self.act_about = QAction("&О программе...", self)
+        self.act_about.triggered.connect(self._do_about)
+
+    def _build_menubar(self) -> None:
+        mb = self.menuBar()
+
+        m_file = mb.addMenu("&Файл")
+        m_file.addAction(self.act_shorten)
+        m_file.addAction(self.act_copy)
+        m_file.addAction(self.act_clear)
+        m_file.addSeparator()
+        m_file.addAction(self.act_exit)
+
+        m_view = mb.addMenu("&Вид")
+        m_theme = m_view.addMenu("&Тема")
+        m_theme.addAction(self.act_light)
+        m_theme.addAction(self.act_dark)
+        m_theme.addAction(self.act_system)
+
+        m_help = mb.addMenu("&Справка")
+        m_help.addAction(self.act_about)
+
+    def _build_central(self) -> None:
+        root = QWidget()
+        self.setCentralWidget(root)
+
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setSpacing(12)
+
+        top_line = QFrame()
+        top_line.setObjectName("TopLine")
+        layout.addWidget(top_line)
+
+        title_label = QLabel(APPLICATION_NAME)
+        title_label.setObjectName("TitleLabel")
+        layout.addWidget(title_label)
+
+        subtitle_label = QLabel("Профессиональный сокращатель ссылок")
+        subtitle_label.setObjectName("SubtitleLabel")
+        layout.addWidget(subtitle_label)
+
+        input_group = QGroupBox("Исходная ссылка")
+        input_layout = QVBoxLayout(input_group)
+        input_layout.setContentsMargins(10, 18, 10, 10)
+        input_layout.setSpacing(6)
+
+        self.url_input = QTextEdit()
+        self.url_input.setPlaceholderText("Введите длинную ссылку...")
+        self.url_input.setMaximumHeight(90)
+        self.url_input.textChanged.connect(self._update_char_count)
+        input_layout.addWidget(self.url_input)
+
+        self.char_count_label = QLabel("0 символов")
+        self.char_count_label.setObjectName("CharCountLabel")
+        self.char_count_label.setAlignment(Qt.AlignRight)
+        input_layout.addWidget(self.char_count_label)
+
+        layout.addWidget(input_group)
+
+        buttons_layout = QHBoxLayout()
+        buttons_layout.setSpacing(8)
+
+        self.shorten_button = QPushButton("Сократить ссылку")
+        self.shorten_button.setObjectName("AccentButton")
+        self.shorten_button.clicked.connect(self._do_shorten)
+        buttons_layout.addWidget(self.shorten_button, stretch=1)
+
+        self.clear_button = QPushButton("Очистить")
+        self.clear_button.clicked.connect(self._do_clear)
+        buttons_layout.addWidget(self.clear_button, stretch=1)
+
+        layout.addLayout(buttons_layout)
+
+        result_group = QGroupBox("Результат")
+        result_layout = QVBoxLayout(result_group)
+        result_layout.setContentsMargins(10, 18, 10, 10)
+        result_layout.setSpacing(6)
+
+        self.result_label = QLabel("")
+        self.result_label.setObjectName("ResultLabel")
+        self.result_label.setMinimumHeight(36)
+        self.result_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        result_layout.addWidget(self.result_label)
+
+        self.copy_button = QPushButton("Копировать в буфер обмена")
+        self.copy_button.setEnabled(False)
+        self.copy_button.clicked.connect(self._do_copy)
+        result_layout.addWidget(self.copy_button)
+
+        layout.addWidget(result_group)
+
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 0)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setFixedHeight(4)
+        self.progress_bar.hide()
+        layout.addWidget(self.progress_bar)
+
+        layout.addStretch()
+
+        info_layout = QHBoxLayout()
+        api_label = QLabel("API: vk.cc • clck.ru")
+        api_label.setObjectName("SubtitleLabel")
+        info_layout.addWidget(api_label)
+
+        info_layout.addStretch()
+
+        version_label = QLabel(f"v{APPLICATION_VERSION}")
+        version_label.setObjectName("SubtitleLabel")
+        info_layout.addWidget(version_label)
+
+        layout.addLayout(info_layout)
+
+    def _build_statusbar(self) -> None:
+        sb = QStatusBar()
+        self.setStatusBar(sb)
+        self.status_label = QLabel("")
+        sb.addWidget(self.status_label, 1)
+
+    def _restore_geometry(self) -> None:
+        geom = self.qsettings.value("geometry")
+        maximized = self.qsettings.value("maximized", False, type=bool)
+        if geom:
+            self.restoreGeometry(geom)
+        else:
+            self.resize(640, 560)
+            self._center_on_screen()
+        if maximized:
+            self.showMaximized()
+
+    def _center_on_screen(self) -> None:
+        screen = QApplication.primaryScreen()
+        if screen:
+            center = screen.availableGeometry().center()
+            fg = self.frameGeometry()
+            fg.moveCenter(center)
+            self.move(fg.topLeft())
+
+    def _apply_theme(self) -> None:
+        app = QApplication.instance()
+        if app:
+            ThemeController.apply_theme(app, self.theme)
+
+    def _sync_theme_actions(self) -> None:
+        self.act_light.setChecked(self.theme == ThemeController.LIGHT)
+        self.act_dark.setChecked(self.theme == ThemeController.DARK)
+        self.act_system.setChecked(self.theme == ThemeController.SYSTEM)
+
+    def _change_theme(self, theme: str) -> None:
+        self.theme = theme
+        self.qsettings.setValue("theme", theme)
+        self._apply_theme()
+        self._sync_theme_actions()
+
+    def _update_char_count(self) -> None:
+        text = self.url_input.toPlainText().strip()
+        count = len(text)
+        self.char_count_label.setText(f"{count} символов")
+
+    def _set_busy(self, busy: bool) -> None:
+        self.shorten_button.setEnabled(not busy)
+        self.clear_button.setEnabled(not busy)
+        self.act_shorten.setEnabled(not busy)
+        self.progress_bar.setVisible(busy)
+
+    def _do_shorten(self) -> None:
+        if self.logic.is_shortening:
+            return
+
+        long_url = self.url_input.toPlainText().strip()
+        if not long_url:
+            QMessageBox.warning(self, "Предупреждение", "Введите ссылку для сокращения.")
+            return
+
+        if not self.logic.is_valid_url(long_url):
+            QMessageBox.critical(
+                self, "Ошибка",
+                "Введите корректную ссылку.\nПример: https://example.com",
+            )
+            return
+
+        self._set_busy(True)
+        self.status_label.setText("Сокращаем ссылку...")
+
+        self.worker = ShortenWorker(self.logic, long_url)
+        self.worker.shortening_finished.connect(self._on_finished)
+        self.worker.error_occurred.connect(self._on_error)
+        self.worker.start()
+
+    def _on_finished(self, short_url: str, api_used: str) -> None:
+        self._set_busy(False)
+        self.short_url = short_url
+        self.result_label.setText(short_url)
+        self.copy_button.setEnabled(True)
+        self.act_copy.setEnabled(True)
+        self.status_label.setText(f"Ссылка сокращена (API: {api_used})")
+        self._copy_to_clipboard()
+
+    def _on_error(self, message: str) -> None:
+        self._set_busy(False)
+        self.status_label.setText(f"Ошибка: {message}")
+        QMessageBox.critical(self, "Ошибка", f"Не удалось сократить ссылку:\n{message}")
+
+    def _do_copy(self) -> None:
+        if not self.short_url:
+            return
+        self._copy_to_clipboard()
+        self.status_label.setText("Ссылка скопирована в буфер обмена")
+
+    def _copy_to_clipboard(self) -> None:
+        clipboard = QApplication.clipboard()
+        clipboard.setText(self.short_url)
+
+    def _do_clear(self) -> None:
+        self.url_input.clear()
+        self.result_label.setText("")
+        self.short_url = ""
+        self.copy_button.setEnabled(False)
+        self.act_copy.setEnabled(False)
+        self._update_char_count()
+        self.status_label.setText("")
+
+    def _do_about(self) -> None:
+        QMessageBox.about(
+            self,
+            f"О программе {APPLICATION_NAME}",
+            f"{APPLICATION_NAME}  {APPLICATION_VERSION}\n\n"
+            "Профессиональная утилита для сокращения ссылок.\n"
+            "Поддержка API: vk.cc, clck.ru\n\n"
+            "© 2026 Danrex Corp",
+        )
+
+    def closeEvent(self, event) -> None:
+        self.qsettings.setValue("geometry", self.saveGeometry())
+        self.qsettings.setValue("maximized", self.isMaximized())
+        event.accept()
+
+
+def main() -> None:
+    app = QApplication(sys.argv)
+    app.setOrganizationName(ORGANIZATION_NAME)
+    app.setApplicationName(APPLICATION_NAME)
+    if sys.platform == "win32":
+        app.setStyle(QStyleFactory.create("windowsvista"))
+    else:
+        app.setStyle(QStyleFactory.create("Fusion"))
+    app.setFont(QFont(FONT_FAMILY, BASE_FONT_SIZE))
+    window = DanrexShortWindow()
+    window.show()
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":
